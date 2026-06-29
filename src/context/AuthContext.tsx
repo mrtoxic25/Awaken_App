@@ -54,10 +54,8 @@ export interface UserProfile {
   partyId?: string | null;
   lastXPEarned?: number;
   lastWeeklyResetAt?: string | null;
-  lastHabitResetDate?: string | null;  // Track when habits were last reset (Firestore-backed)
-  // NEW: tracks personal record (max weight) per exercise name
+  lastHabitResetDate?: string | null;
   workoutPRs?: Record<string, number>;
-  // NEW: tracks total volume lifted all-time
   totalVolumeLifted?: number;
   nutrition?: {
     weight?: number;
@@ -118,6 +116,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           premiumTier:           data.premiumTier || null,
           stats:                 data.stats || { strength: 5, agility: 5, intelligence: 5, endurance: 5, vitality: 5, willpower: 5 },
           titles:                data.titles || [],
+          bio:                   data.bio ?? undefined,
+          auraColor:             data.auraColor ?? undefined,        // FIX: was missing — caused aura to vanish on reload
+          trainingGoals:         data.trainingGoals ?? [],           // FIX: was missing — caused goals to reset on reload
           onboardingComplete:    data.onboardingComplete ?? false,
           achievements:          data.achievements || [],
           weeklyQuestsCompleted: data.weeklyQuestsCompleted ?? 0,
@@ -128,6 +129,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           partyId:               data.partyId ?? null,
           lastXPEarned:          data.lastXPEarned ?? 0,
           lastWeeklyResetAt:     data.lastWeeklyResetAt ?? null,
+          lastHabitResetDate:    data.lastHabitResetDate ?? null,    // FIX: was missing — caused habits to re-reset every reload
           workoutPRs:            data.workoutPRs ?? {},
           totalVolumeLifted:     data.totalVolumeLifted ?? 0,
           nutrition:             data.nutrition,
@@ -189,6 +191,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       partyId:               null,
       lastXPEarned:          0,
       lastWeeklyResetAt:     null,
+      lastHabitResetDate:    null,
       workoutPRs:            {},
       totalVolumeLifted:     0,
     } as UserProfile);

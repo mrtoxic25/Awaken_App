@@ -11,9 +11,7 @@ import { CLASSES, STAT_LABELS } from "../lib/demoData";
 import { generateChartInsight } from "../lib/gemini";
 import { SkeletonLoader } from "../components/common/SkeletonLoader";
 import { db, doc, updateDoc } from "../lib/firebase";
-import { useProgressData } from "../hooks/useProgressData";  // ✅ NEW
-
-// ─── Removed hardcoded chartData constant — now pulled from Firestore ──────────
+import { useProgressData } from "../hooks/useProgressData";
 
 const darkTooltip = { backgroundColor: "#18181F", border: "1px solid #2A2A3A", borderRadius: 8 };
 
@@ -40,16 +38,14 @@ const getStartingStats = (className: string) => {
 };
 
 export default function Character() {
-  const { profile, user } = useAuth();
+  const { profile, user, updateProfile } = useAuth();
   const { setShowPremiumModal } = useApp();
   const [tab, setTab] = useState<"overview" | "analytics">("overview");
   const [insights, setInsights] = useState<Record<string, string>>({});
   const [loadingInsights, setLoadingInsights] = useState(false);
 
-  // ✅ FIX: Pull real data from Firestore instead of hardcoded chartData
   const progressData = useProgressData(user?.uid || null);
 
-  // Build live chart shapes from Firestore data, falling back to empty arrays
   const liveChartData = {
     xp: progressData.xpHistory.map((e) => ({ day: e.date.slice(5), xp: e.total })),
     stats: Object.entries(profile?.stats || {}).map(([k, v]) => ({
@@ -57,7 +53,7 @@ export default function Character() {
       value: v as number,
     })),
     workouts: progressData.workoutVolume.map((e) => ({
-      week: e.week.slice(5),   // "MM-DD" short label
+      week: e.week.slice(5),
       count: e.volume,
     })),
     habits: progressData.habitCompletion.map((e) => ({
@@ -70,23 +66,24 @@ export default function Character() {
   const statsData  = profile?.stats || { strength: 0, agility: 0, intelligence: 0, endurance: 0, vitality: 0, willpower: 0 };
   const maxStatVal = Math.max(100, ...Object.values(statsData));
 
-  // Auto-fix all-10 stats for users whose class starting stats weren't applied
+  // FIX: After Firestore write, also call updateProfile so the UI
+  // reflects the corrected stats immediately — no reload required.
   useEffect(() => {
     if (!user || !profile?.class || !profile?.stats) return;
     const allTen = Object.values(profile.stats).every((v) => v === 10);
     if (!allTen) return;
     const newStats = getStartingStats(profile.class);
-    updateDoc(doc(db, `users/${user.uid}`), { stats: newStats }).catch(console.error);
+    updateDoc(doc(db, `users/${user.uid}`), { stats: newStats })
+      .then(() => updateProfile({ stats: newStats }))
+      .catch(console.error);
   }, [user, profile?.class, profile?.stats]);
 
-  // Load AI insights when tab opens (premium only)
   useEffect(() => {
     if (tab !== "analytics" || !profile?.isPremium || progressData.loading) return;
 
     const loadInsights = async () => {
       try {
         setLoadingInsights(true);
-        // ✅ FIX: Pass real data to generateChartInsight, not the old hardcoded object
         const entries: [string, unknown][] = [
           ["xp",       liveChartData.xp],
           ["stats",    liveChartData.stats],
@@ -250,7 +247,6 @@ export default function Character() {
             </div>
           )}
 
-          {/* ✅ Loading state while Firestore data fetches */}
           {progressData.loading && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((i) => <div key={i} className="glass h-64 animate-pulse" />)}
