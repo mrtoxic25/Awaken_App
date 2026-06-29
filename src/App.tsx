@@ -33,16 +33,32 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-void">
         <SkeletonLoader className="h-8 w-48" />
       </div>
     );
   }
 
+  // Not logged in and not demo → send to auth
   if (!user && !isDemo) {
     return <Navigate to="/auth" replace />;
   }
 
+  // Logged in but profile hasn't loaded yet (undefined = still fetching)
+  if ((user || isDemo) && profile === undefined) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-void">
+        <SkeletonLoader className="h-8 w-48" />
+      </div>
+    );
+  }
+
+  // Logged in but profile doc is null (missing from Firestore — silent crash bug)
+  if (user && !isDemo && profile === null) {
+    return <Navigate to="/onboarding" replace />;
+  }
+
+  // Logged in, profile exists, but onboarding not done
   if ((user || isDemo) && profile && !profile.onboardingComplete && !isDemo) {
     return <Navigate to="/onboarding" replace />;
   }

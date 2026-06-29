@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "../hooks/useAuth";
 import { useApp } from "../context/AppContext";
 import { useFirestore } from "../hooks/useFirestore";
-import { Plus, Edit2, Trash2, Utensils, Droplet, Wheat, Apple, Beef } from "lucide-react";
+import { Plus, Trash2, Utensils, Droplet, Wheat, Apple, Beef } from "lucide-react";
 import { format } from "date-fns";
-import { db, collection, addDoc, doc, setDoc, deleteDoc, serverTimestamp } from "../lib/firebase";
+import { db, doc, deleteDoc } from "../lib/firebase";
 
 interface Meal {
   id?: string;
@@ -17,17 +17,10 @@ interface Meal {
   fats: number;
 }
 
-interface MealLog {
-  date: string;
-  meals: Meal[];
-}
-
 export default function DietPlan() {
   const { profile, user } = useAuth();
   const { showToast } = useApp();
   const [showMealModal, setShowMealModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null);
   const [mealForm, setMealForm] = useState<Meal>({
     type: "Breakfast",
     name: "",
@@ -37,7 +30,8 @@ export default function DietPlan() {
     fats: 0,
   });
 
-  const nutrition = profile?.nutrition;
+  // FIX: fallback to legacy dietData field for older user docs
+  const nutrition = profile?.nutrition ?? (profile as any)?.dietData ?? null;
   const dailyCalories = nutrition?.dailyCalories || 0;
   const macros = nutrition?.macros || { protein: 0, carbs: 0, fats: 0 };
   const water = nutrition?.water || 0;
@@ -45,22 +39,23 @@ export default function DietPlan() {
   const hasNutritionSetup = Boolean(nutrition?.dailyCalories && nutrition?.macros && nutrition?.water);
 
   const today = format(new Date(), "yyyy-MM-dd");
-  
-  const mealCollectionName = user ? `users/${user.uid}/mealLog/${today}/meals` : `users/demo/mealLog/${today}/meals`;
+  const mealCollectionName = user
+    ? `users/${user.uid}/mealLog/${today}/meals`
+    : `users/demo/mealLog/${today}/meals`;
 
-  // Fetch today's meals
-  const { items: todayMeals, loading, addItem, updateItem, setItems } = useFirestore<Meal>(
+  // FIX: userField: null — the path is already user-scoped, the extra userId
+  // filter was making any meal doc without userId invisible.
+  const { items: todayMeals, loading, addItem, setItems } = useFirestore<Meal>(
     mealCollectionName,
-    { demoData: [], silent: true }
+    { demoData: [], silent: true, userField: null }
   );
 
-  // Calculate totals
   const totals = todayMeals.reduce(
     (acc, meal) => ({
       calories: acc.calories + (meal.calories || 0),
-      protein: acc.protein + (meal.protein || 0),
-      carbs: acc.carbs + (meal.carbs || 0),
-      fats: acc.fats + (meal.fats || 0),
+      protein:  acc.protein  + (meal.protein  || 0),
+      carbs:    acc.carbs    + (meal.carbs    || 0),
+      fats:     acc.fats     + (meal.fats     || 0),
     }),
     { calories: 0, protein: 0, carbs: 0, fats: 0 }
   );
@@ -70,7 +65,6 @@ export default function DietPlan() {
       showToast("Please fill in meal details", "error");
       return;
     }
-
     try {
       await addItem(mealForm);
       setShowMealModal(false);
@@ -94,18 +88,41 @@ export default function DietPlan() {
     }
   };
 
+  // FIX: guard target <= 0 to prevent Infinity% / NaN colours
   const getProgressColor = (current: number, target: number) => {
+    if (!target || target <= 0) return "#6B7280";
     const ratio = current / target;
     if (ratio <= 1) return "#10B981";
     if (ratio <= 1.1) return "#F59E0B";
     return "#EF4444";
   };
 
+  // FIX: guard target <= 0 — renders an empty grey ring instead of crashing SVG
   const getProgressRing = (current: number, target: number, label: string, unit: string) => {
-    const percentage = Math.min((current / target) * 100, 100);
+    if (!target || target <= 0) {
+      return (
+        <div className="flex flex-col items-center">
+          <div className="relative w-24 h-24">
+            <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="40" fill="none" stroke="#2A2A3A" strokeWidth="8" />
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="text-center">
+                <p className="font-display text-lg font-bold text-[var(--text-muted)]">—</p>
+                <p className="text-[10px] text-[var(--text-muted)]">{unit}</p>
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-[var(--text-muted)] font-ui mt-2">{label}</p>
+          <p className="text-[10px] text-[var(--text-muted)]">No target set</p>
+        </div>
+      );
+    }
+
+    const percentage    = Math.min((current / target) * 100, 100);
     const circumference = 2 * Math.PI * 40;
-    const offset = circumference - (percentage / 100) * circumference;
-    const color = getProgressColor(current, target);
+    const offset        = circumference - (percentage / 100) * circumference;
+    const color         = getProgressColor(current, target);
 
     return (
       <div className="flex flex-col items-center">
@@ -149,7 +166,9 @@ export default function DietPlan() {
       {!hasNutritionSetup && (
         <div className="glass p-5 border border-gold/30">
           <p className="font-ui font-semibold text-sm mb-1">Nutrition setup is still empty.</p>
-          <p className="font-ui text-text-muted text-sm">Finish onboarding or add your calorie targets so the plan can calculate your daily progress.</p>
+          <p className="font-ui text-text-muted text-sm">
+            Finish onboarding or add your calorie targets so the plan can calculate your daily progress.
+          </p>
         </div>
       )}
 
@@ -158,13 +177,18 @@ export default function DietPlan() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <p className="text-[var(--text-muted)] font-ui text-sm">Daily Calorie Target</p>
-            <p className="font-display text-4xl text-[#A855F7]">{dailyCalories ? dailyCalories.toLocaleString() : "—"}</p>
+            <p className="font-display text-4xl text-[#A855F7]">
+              {dailyCalories ? dailyCalories.toLocaleString() : "—"}
+            </p>
           </div>
-          <div className="px-4 py-2 rounded-full font-display text-sm font-bold" style={{
-            backgroundColor: goal === "Cut" ? "rgba(239,68,68,0.2)" : goal === "Bulk" ? "rgba(16,185,129,0.2)" : "rgba(245,158,11,0.2)",
-            color: goal === "Cut" ? "#EF4444" : goal === "Bulk" ? "#10B981" : "#F59E0B",
-            border: `1px solid ${goal === "Cut" ? "rgba(239,68,68,0.4)" : goal === "Bulk" ? "rgba(16,185,129,0.4)" : "rgba(245,158,11,0.4)"}`,
-          }}>
+          <div
+            className="px-4 py-2 rounded-full font-display text-sm font-bold"
+            style={{
+              backgroundColor: goal === "Cut" ? "rgba(239,68,68,0.2)" : goal === "Bulk" ? "rgba(16,185,129,0.2)" : "rgba(245,158,11,0.2)",
+              color:           goal === "Cut" ? "#EF4444"              : goal === "Bulk" ? "#10B981"              : "#F59E0B",
+              border: `1px solid ${goal === "Cut" ? "rgba(239,68,68,0.4)" : goal === "Bulk" ? "rgba(16,185,129,0.4)" : "rgba(245,158,11,0.4)"}`,
+            }}
+          >
             {goal.toUpperCase()}
           </div>
         </div>
@@ -179,7 +203,7 @@ export default function DietPlan() {
             <div className="h-2 bg-[var(--bg-elevated)] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#7C3AED] transition-all duration-500"
-                style={{ width: `${Math.min((totals.protein / macros.protein) * 100, 100)}%` }}
+                style={{ width: `${macros.protein > 0 ? Math.min((totals.protein / macros.protein) * 100, 100) : 0}%` }}
               />
             </div>
           </div>
@@ -191,7 +215,7 @@ export default function DietPlan() {
             <div className="h-2 bg-[var(--bg-elevated)] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#F59E0B] transition-all duration-500"
-                style={{ width: `${Math.min((totals.carbs / macros.carbs) * 100, 100)}%` }}
+                style={{ width: `${macros.carbs > 0 ? Math.min((totals.carbs / macros.carbs) * 100, 100) : 0}%` }}
               />
             </div>
           </div>
@@ -203,7 +227,7 @@ export default function DietPlan() {
             <div className="h-2 bg-[var(--bg-elevated)] rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#10B981] transition-all duration-500"
-                style={{ width: `${Math.min((totals.fats / macros.fats) * 100, 100)}%` }}
+                style={{ width: `${macros.fats > 0 ? Math.min((totals.fats / macros.fats) * 100, 100) : 0}%` }}
               />
             </div>
           </div>
@@ -220,9 +244,9 @@ export default function DietPlan() {
         <h2 className="font-ui font-bold mb-4">Today's Progress</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {getProgressRing(totals.calories, dailyCalories, "Calories", "kcal")}
-          {getProgressRing(totals.protein, macros.protein, "Protein", "g")}
-          {getProgressRing(totals.carbs, macros.carbs, "Carbs", "g")}
-          {getProgressRing(totals.fats, macros.fats, "Fats", "g")}
+          {getProgressRing(totals.protein,  macros.protein, "Protein",  "g")}
+          {getProgressRing(totals.carbs,    macros.carbs,   "Carbs",    "g")}
+          {getProgressRing(totals.fats,     macros.fats,    "Fats",     "g")}
         </div>
       </div>
 
@@ -239,7 +263,11 @@ export default function DietPlan() {
           </button>
         </div>
 
-        {todayMeals.length === 0 ? (
+        {loading ? (
+          <div className="text-center py-8 text-[var(--text-muted)] font-ui text-sm">
+            <p>Loading meals...</p>
+          </div>
+        ) : todayMeals.length === 0 ? (
           <div className="text-center py-8 text-[var(--text-muted)] font-ui text-sm">
             <Utensils size={32} className="mx-auto mb-2 opacity-50" />
             <p>No meals logged today</p>
@@ -291,7 +319,7 @@ export default function DietPlan() {
                 <label className="text-xs font-ui text-[var(--text-muted)] mb-1 block">Meal Type</label>
                 <select
                   value={mealForm.type}
-                  onChange={(e) => setMealForm({ ...mealForm, type: e.target.value as any })}
+                  onChange={(e) => setMealForm({ ...mealForm, type: e.target.value as Meal["type"] })}
                   className="w-full bg-[var(--bg-elevated)] border border-[var(--bg-border)] rounded-lg px-4 py-2 text-white font-ui outline-none focus:border-[#7C3AED]"
                 >
                   <option value="Breakfast">Breakfast</option>

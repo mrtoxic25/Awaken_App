@@ -1,3 +1,5 @@
+// Awaken App - Real data fixes applied
+
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { format, subDays } from "date-fns";
