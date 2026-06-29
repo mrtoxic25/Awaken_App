@@ -1,0 +1,147 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-void: #08080F;
+  --bg-surface: #111118;
+  --bg-elevated: #18181F;
+  --bg-border: #2A2A3A;
+  --accent-primary: #7C3AED;
+  --accent-glow: #A855F7;
+  --accent-gold: #F59E0B;
+  --accent-gold-light: #FCD34D;
+  --success: #10B981;
+  --danger: #EF4444;
+  --text-primary: #F1F0FF;
+  --text-secondary: #9999BB;
+  --text-muted: #55556A;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-void); }
+::-webkit-scrollbar-thumb { background: var(--accent-primary); border-radius: 3px; }
+
+.font-display { font-family: 'Orbitron', sans-serif; }
+.font-ui { font-family: 'Rajdhani', sans-serif; }
+.font-mono { font-family: 'JetBrains Mono', monospace; }
+
+.glass {
+  background: rgba(17,17,24,0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(124,58,237,0.15);
+  border-radius: 12px;
+}
+
+.glow-text {
+  text-shadow: 0 0 20px rgba(168,85,247,0.8), 0 0 40px rgba(124,58,237,0.4);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #7C3AED, #A855F7);
+  border-radius: 999px;
+  padding: 12px 24px;
+  color: white;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+  box-shadow: 0 0 20px rgba(124,58,237,0.3);
+}
+
+.btn-primary:hover {
+  box-shadow: 0 0 30px rgba(124,58,237,0.6);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active { transform: scale(0.97); }
+
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--bg-border);
+  border-radius: 999px;
+  padding: 12px 24px;
+  color: var(--text-secondary);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.card-hover {
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.card-hover:hover {
+  box-shadow: 0 0 24px rgba(124,58,237,0.25);
+  transform: translateY(-3px);
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(124,58,237,0.3); }
+  50% { box-shadow: 0 0 30px rgba(124,58,237,0.8); }
+}
+
+@keyframes float-up {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-60px); }
+}
+
+@keyframes particle-float {
+  0%, 100% { transform: translateY(0px) translateX(0px); opacity: 0.3; }
+  50% { transform: translateY(-20px) translateX(10px); opacity: 0.8; }
+}
+
+@keyframes holographic {
+  0% { border-color: #7C3AED; }
+  33% { border-color: #A855F7; }
+  66% { border-color: #F59E0B; }
+  100% { border-color: #7C3AED; }
+}
+
+.progress-bar {
+  background: linear-gradient(90deg, #7C3AED, #F59E0B);
+  background-size: 200% auto;
+  animation: shimmer 2s linear infinite;
+  border-radius: 999px;
+  height: 6px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #18181F 25%, #2A2A3A 50%, #18181F 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 8px;
+}
+
+.holographic-border {
+  animation: holographic 3s linear infinite;
+  border: 2px solid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; }
+}

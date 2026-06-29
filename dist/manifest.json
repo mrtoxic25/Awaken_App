@@ -1,0 +1,18 @@
+{
+  "name": "Awaken — Fitness RPG",
+  "short_name": "Awaken",
+  "description": "Transform your fitness journey into an epic RPG adventure. Track workouts, build habits, complete quests, and level up your real life.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08080F",
+  "theme_color": "#7C3AED",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/awaken-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
